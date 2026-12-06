@@ -1,0 +1,67 @@
+/* Persistent layer; the startup iframe uses z-index 2147483646 and remains above it. */
+#codex-wallpaper-layer {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  overflow: hidden;
+  pointer-events: none;
+  background: #080a0f;
+}
+#codex-wallpaper-layer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: rgba(7, 9, 14, var(--codex-wallpaper-dim, .36));
+}
+#codex-wallpaper-media {
+  width: calc(100% + (var(--codex-wallpaper-blur, 0px) * 2));
+  height: calc(100% + (var(--codex-wallpaper-blur, 0px) * 2));
+  margin: calc(var(--codex-wallpaper-blur, 0px) * -1);
+  object-fit: var(--codex-wallpaper-fit, cover);
+  object-position: var(--codex-wallpaper-position, center center);
+  filter: blur(var(--codex-wallpaper-blur, 0px));
+}
+html[data-codex-wallpaper], html[data-codex-wallpaper] body {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+html[data-codex-wallpaper] body {
+  position: relative;
+  isolation: isolate;
+}
+/* Codex changes component class names often. These structural selectors keep
+   the picture visible while retaining translucent panels for readability. */
+html[data-codex-wallpaper] :is(main.main-surface, main.bg-surface, [data-app-shell-main-surface], [class*="_MainContentSurface_"], [data-ds-part="main"], [data-ds-part="home"], .thread-scroll-container, [role="main"]) {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+/* Codex 26.1117 moved the thread into a full-window Tailwind bg-surface
+   shell. Only clear its structural backdrops; keep smaller surface-colored
+   controls and cards readable. */
+html[data-codex-wallpaper] main.bg-surface :is(
+  .absolute.inset-0.bg-surface,
+  .pointer-events-none.absolute.inset-y-0.end-0.bg-surface,
+  webview.bg-surface
+) {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+html[data-codex-wallpaper] .pointer-events-none.absolute.inset-y-0.end-0.rounded-s-xl-base.bg-surface {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+html[data-codex-wallpaper] :is(aside.app-shell-left-panel, [data-ds-part="sidebar"], [data-slot="sidebar"]) {
+  background-color: rgba(10, 12, 18, .72) !important;
+  backdrop-filter: blur(14px);
+}
+html[data-codex-wallpaper] :is([data-ds-part="header"], [class*="_ApplicationMenuTopBar_"], [data-app-shell-header-edge-scroll]) {
+  background-color: rgba(10, 12, 18, .38) !important;
+}
+html[data-codex-wallpaper] :is([data-ds-part="composer"], .composer-surface-chrome, [class*="_ComposerLayoutRoot_"]) {
+  background-color: rgba(10, 12, 18, .76) !important;
+  backdrop-filter: blur(12px);
+}
+html[data-codex-wallpaper] :is(.group\/home-suggestions button, [data-ds-part="message"]) {
+  background-color: rgba(10, 12, 18, .40) !important;
+}
+#aemeath-extension-overlay { z-index: 2147483646 !important; }

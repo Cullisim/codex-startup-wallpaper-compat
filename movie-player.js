@@ -1,4 +1,4 @@
-/* Pre-rendered presentation; editing continues to use the original live renderer. */
+/* Playback for a user-supplied intro or the cached character animation. */
 (function(){
   const movie=window.AEMEATH_MOVIE;
   if(!movie)return;
@@ -7,8 +7,9 @@
   const send=(action,details={})=>window.AEMEATH_SEND?.({type:'aemeath-boot',action,...details});
   function stop(){active=false;video?.pause();video?.remove();video=null;if(url)URL.revokeObjectURL(url);url=null;}
   async function play(images){
-    if(failed||themeKey(images)!==movie.themeKey)return false;
+    if(failed||(!movie.custom&&themeKey(images)!==movie.themeKey))return false;
     stop();
+    let playingVideo;
     try{
       // Small chunks avoid a second full-size temporary binary string.
       const chunks=[];
@@ -18,9 +19,16 @@
       Object.assign(video.style,{position:'absolute',inset:'0',width:'100%',height:'100%',objectFit:'contain',background:'#0c0912',zIndex:'9',pointerEvents:'none'});
       document.querySelector('.window').appendChild(video);video.src=url;active=true;
       video.addEventListener('ended',()=>{if(active)send('complete');},{once:true});
-      video.addEventListener('error',()=>{if(active){failed=true;stop();document.querySelector('#replay').click();}},{once:true});
-      send('ready',{preparing:true});await video.play();send('playing');return true;
-    }catch(error){failed=true;stop();return false;}
+      send('ready',{preparing:true});
+      playingVideo=video;
+      await playingVideo.play();
+      if(video!==playingVideo)return true;
+      playingVideo.addEventListener('error',()=>{if(video===playingVideo){failed=true;stop();document.querySelector('#replay').click();}},{once:true});
+      send('playing');return true;
+    }catch(error){
+      if(playingVideo&&video!==playingVideo)return true;
+      failed=true;stop();return false;
+    }
   }
-  window.startupMovie={play,stop,status(){if(!video)return null;const quality=video.getVideoPlaybackQuality();return {mode:'cached-video',fps:movie.fps,time:video.currentTime,frames:quality.totalVideoFrames,dropped:quality.droppedVideoFrames,paused:video.paused,ended:video.ended,width:video.videoWidth,height:video.videoHeight};}};
+  window.startupMovie={play,stop,status(){if(!video)return null;const quality=video.getVideoPlaybackQuality();return {mode:movie.custom?'custom-video':'cached-video',fps:movie.fps,time:video.currentTime,frames:quality.totalVideoFrames,dropped:quality.droppedVideoFrames,paused:video.paused,ended:video.ended,width:video.videoWidth,height:video.videoHeight};}};
 })();

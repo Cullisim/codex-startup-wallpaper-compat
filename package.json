@@ -1,8 +1,8 @@
 {
-  "name": "codex-startup-personal-windows",
+  "name": "codex-startup-wallpaper-compat",
   "version": "1.0.0",
   "private": true,
-  "description": "Personal character-themed startup animation for the official Codex app on Windows",
+  "description": "Unified Codex startup animation and static/dynamic wallpaper launcher for Windows",
   "type": "module",
   "engines": { "node": ">=22" },
   "scripts": {

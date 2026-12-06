@@ -1,0 +1,14 @@
+{
+  "schema": "codex-startup-wallpaper/1",
+  "enabled": false,
+  "kind": "image",
+  "mediaFile": "",
+  "mime": "",
+  "fit": "cover",
+  "position": "center center",
+  "dim": 0.36,
+  "blur": 0,
+  "playbackRate": 1,
+  "expectedSize": 0,
+  "sha256": ""
+}

@@ -1,4 +1,4 @@
-﻿param([ValidateSet('resolve','listener','existing','restart','activate','render-browser','browser-listener')][string]$Action='resolve',[int]$Port=0,[int]$ProcessId=0)
+﻿param([ValidateSet('resolve','listener','existing','restart','activate','launch','render-browser','browser-listener')][string]$Action='resolve',[int]$Port=0,[int]$ProcessId=0,[string]$Profile='')
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
 $env:PSModulePath=Join-Path $env:SystemRoot 'System32/WindowsPowerShell/v1.0/Modules'
@@ -42,6 +42,48 @@ if ($Action -eq 'activate') {
     Write-Output '{"activated":true}'
     exit
 }
+if ($Action -eq 'launch') {
+    if ($Port -lt 1024 -or $Port -gt 65535) { throw 'Invalid debugging port.' }
+    $taskArguments='--remote-debugging-address=127.0.0.1 --remote-debugging-port=' + $Port
+    if ($Profile) {
+        $taskProfileFull=[IO.Path]::GetFullPath($Profile).TrimEnd('\')
+        $taskScratchFull=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '.cache')).TrimEnd('\') + '\'
+        if (-not ($taskProfileFull + '\').StartsWith($taskScratchFull,[StringComparison]::OrdinalIgnoreCase)) { throw 'Test profile must remain inside .cache.' }
+        New-Item -ItemType Directory -Path $taskProfileFull -Force | Out-Null
+        $taskArguments+=' --user-data-dir="' + $taskProfileFull.Replace('"','') + '"'
+    }
+    if (-not ('CodexStartup.IApplicationActivationManager' -as [type])) {
+        Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+namespace CodexStartup {
+    [Flags]
+    public enum ActivateOptions { None = 0, DesignMode = 1, NoErrorUI = 2, NoSplashScreen = 4 }
+    [ComImport, Guid("2E941141-7F97-4756-BA1D-9DECDE894A3D"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    public interface IApplicationActivationManager {
+        [PreserveSig]
+        int ActivateApplication([MarshalAs(UnmanagedType.LPWStr)] string appUserModelId,
+            [MarshalAs(UnmanagedType.LPWStr)] string arguments, ActivateOptions options, out uint processId);
+    }
+    [ComImport, Guid("45BA127D-10A8-46EA-8AB7-56EA9078943C")]
+    public class ApplicationActivationManager { }
+    public static class Launcher {
+        public static uint Activate(string appUserModelId, string arguments) {
+            var manager = (IApplicationActivationManager)new ApplicationActivationManager();
+            uint processId;
+            int result = manager.ActivateApplication(appUserModelId, arguments, ActivateOptions.None, out processId);
+            if (result < 0) Marshal.ThrowExceptionForHR(result);
+            return processId;
+        }
+    }
+}
+'@
+    }
+    $taskAppId=$taskPackage.PackageFamilyName + '!App'
+    [uint32]$taskLaunchedProcessId=[CodexStartup.Launcher]::Activate($taskAppId,$taskArguments)
+    @{pid=[int]$taskLaunchedProcessId;port=$Port;arguments=$taskArguments} | ConvertTo-Json -Compress
+    exit
+}
 if ($Action -in @('listener','browser-listener')) {
     if ($Port -lt 1024 -or $Port -gt 65535) { throw 'Invalid debugging port.' }
     $taskListeners=@(Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
@@ -66,5 +108,15 @@ if ($Action -eq 'restart') {
     $taskAppProcess=Get-Process -Id $ProcessId
     $null=$taskAppProcess.CloseMainWindow()
     if (-not $taskAppProcess.WaitForExit(3000)) { Stop-Process -Id $ProcessId }
+    $taskDeadline=(Get-Date).AddSeconds(8)
+    do {
+        $taskRemaining=@(Get-CimInstance Win32_Process -Filter "name='ChatGPT.exe'" | Where-Object { $_.ExecutablePath -eq $taskExecutable })
+        if (-not $taskRemaining.Count) { break }
+        Start-Sleep -Milliseconds 200
+    } while ((Get-Date) -lt $taskDeadline)
+    foreach ($taskRemainingProcess in $taskRemaining) {
+        $taskRemainingSid=(Invoke-CimMethod -InputObject $taskRemainingProcess -MethodName GetOwnerSid).Sid
+        if ($taskRemainingSid -eq [Security.Principal.WindowsIdentity]::GetCurrent().User.Value) { Stop-Process -Id $taskRemainingProcess.ProcessId -Force -ErrorAction SilentlyContinue }
+    }
     Write-Output '{"closed":true}'
 }

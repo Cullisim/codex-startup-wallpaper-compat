@@ -1,11 +1,23 @@
 # Machine-specific startup state and shortcut backups
 runtime-state.json
 startup-events.jsonl
+launcher-events.jsonl
+launcher-node-*.stdout.log
+launcher-node-*.stderr.log
 *.lnk
 .cache/
 node_modules/
 tools/ffmpeg.exe
 tools/*.dll
+/startup-intro.mp4
+/wallpaper-settings.json
+/wallpaper-media/
+/backup/
+/install-state.json
+*.log
+*.tmp
+.env
+.env.*
 
 # Locally generated themes and cache work files
 assets/movie-render-request.json
